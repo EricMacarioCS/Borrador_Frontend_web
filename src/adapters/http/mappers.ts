@@ -8,11 +8,11 @@ import { parseInstant } from '@/shared/lib/datetime'
 import { hashHue } from '@/shared/lib/text'
 import type {
   Bootstrap, FaqItem, HomeContent, Hold, InfoPage, Movie, MovieStage, Product, Promotion, Purchase, PurchaseStatus, Quote,
-  Screening, ScreeningStatus, SeatEvent, SeatKind, SeatLayout, SeatSnapshot, Session, TicketCodeGrant, TicketPrice, Complex
+  Screening, ScreeningStatus, SeatEvent, SeatKind, SeatLayout, SeatSnapshot, Session, TicketCodeGrant, TicketPrice, Complex, ClubMembership
 } from '@/domain/models'
 import type {
   BootstrapDto, FaqDto, HoldDto, HomeDto, MovieDto, PageDto, ProductDto, PromotionDto, PurchaseDto, QuoteDto, ScreeningDto,
-  SeatEventDto, SeatLayoutDto, SeatSnapshotDto, SessionDto, TicketCodeGrantDto, TicketPriceDto, MoneyDto, ComplexDto
+  SeatEventDto, SeatLayoutDto, SeatSnapshotDto, SessionDto, ClubMembershipDto, TicketCodeGrantDto, TicketPriceDto, MoneyDto, ComplexDto
 } from './schemas'
 
 /** Valida y lanza un error claro si el backend envía otra forma. */
@@ -136,12 +136,19 @@ export function toPurchase(dto: Out<typeof PurchaseDto>): Purchase {
       subtotalCents: cents(dto.totals.subtotal), discountCents: cents(dto.totals.discount),
       serviceFeeCents: cents(dto.totals.serviceFee), totalCents: cents(dto.totals.total)
     },
-    promotionTitle: dto.promotionTitle,
+    promotionTitle: dto.promotionTitle, paidWithPoints: dto.paidWithPoints,
     cancellation: { ...dto.cancellation, until: dto.cancellation.until ? parseInstant(dto.cancellation.until) : null },
     refund: { status: oneOf(dto.refund.status, REFUND_STATUSES, 'none', 'refund.status'), amountCents: cents(dto.refund.amount) },
     payment: dto.payment
   }
 }
+
+export const toClubMembership = (dto: Out<typeof ClubMembershipDto>): ClubMembership => ({
+  memberNumber: dto.memberNumber, firstName: dto.firstName, lastName: dto.lastName,
+  joinedAt: parseInstant(dto.joinedAt), levelCode: dto.levelCode, visits: dto.visits, periodEnd: dto.periodEnd,
+  pointsBalanceCents: cents(dto.pointsBalance),
+  movements: dto.movements.map(item => ({ purchaseId: item.purchaseId, at: parseInstant(item.at), description: item.description, pointsCents: cents(item.points) }))
+})
 
 export const toSession = (dto: Out<typeof SessionDto>): Session => dto
 export const toHome = (dto: Out<typeof HomeDto>): HomeContent => dto

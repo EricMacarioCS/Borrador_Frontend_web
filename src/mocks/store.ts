@@ -19,8 +19,11 @@ export interface PurchaseRecord {
   sid: string; email: string; screeningId: string | null; seatIds: string[]; holdId: string | null
   confirmAt: number; refundAt: number | null; stock: { key: string; quantity: number }[]
   declined: boolean
+  /** Correo del socio cuyos puntos pagaron la compra. */
+  clubEmail?: string
   json: PurchaseJson
 }
+export interface ClubMemberRecord { memberNumber: string; firstName: string; lastName: string; birthDate: string; joinedAt: number }
 export interface MockState {
   v: 1
   sessions: Record<string, { csrf: string; email: string | null; name: string | null; codeAttempts: number[] }>
@@ -32,6 +35,8 @@ export interface MockState {
   otps: Record<string, { code: string; expiresAt: number; attempts: number; sentAt: number }>
   seatVersions: Record<string, number>
   stockUsed: Record<string, number>
+  /** Socios del Club por correo. Opcional: los estados guardados antes no lo tienen. */
+  clubMembers?: Record<string, ClubMemberRecord>
 }
 
 const empty = (): MockState => ({

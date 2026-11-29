@@ -288,3 +288,74 @@ describe('seguridad de la sesión', () => {
     expect(hold.seatIds).toEqual([free[5]])
   })
 })
+
+describe('club', () => {
+  const signup = { firstName: 'Ana', lastName: 'Prueba', birthDate: '2000-05-20' }
+
+  async function signIn(ports: ReturnType<typeof client>, email = customer.email) {
+    const { devCode } = await ports.account.requestCode(email)
+    await ports.account.verifyCode(email, devCode!)
+  }
+  /** El pago es asíncrono: se avanza el reloj para que se confirme. */
+  async function settled(ports: ReturnType<typeof client>, id: string) {
+    advance(5000)
+    return ports.checkout.getPurchase(id)
+  }
+
+  it('solo se registra quien inició sesión, y un invitado no tiene membresía', async () => {
+    const { a } = await setup()
+    expect(await a.club.getMembership()).toBeNull()
+    expect((await rejection(a.club.join(signup))).code).toBe('SESSION_REQUIRED')
+
+    await signIn(a)
+    const member = await a.club.join(signup)
+    expect(member).toMatchObject({ levelCode: 'fan', visits: 0, pointsBalanceCents: 0 })
+    expect(member.memberNumber).toMatch(/^\d{16}$/)
+  })
+
+  it('abona 5 % de cada compra confirmada, cuenta una visita por día y revierte al cancelar', async () => {
+    const { a, screening, free } = await setup()
+    await signIn(a)
+    await a.club.join(signup)
+    const first = await buy(a, screening, [free[0]!])
+    await settled(a, first.purchase.id)
+    const second = await buy(a, screening, [free[1]!])
+    await settled(a, second.purchase.id)
+
+    const member = (await a.club.getMembership())!
+    expect(member.visits).toBe(1)
+    expect(member.pointsBalanceCents).toBe(2 * Math.floor(first.quote.totalCents * 5 / 100))
+
+    await a.checkout.cancelPurchase(first.purchase.id, crypto.randomUUID())
+    await a.checkout.cancelPurchase(second.purchase.id, crypto.randomUUID())
+    expect(await a.club.getMembership()).toMatchObject({ visits: 0, pointsBalanceCents: 0, movements: [] })
+  })
+
+  it('no deja pagar con puntos sin saldo suficiente', async () => {
+    const { a, screening, free } = await setup()
+    await signIn(a)
+    await a.club.join(signup)
+    const error = await rejection(buy(a, screening, [free[0]!], 'club-points'))
+    expect(error.code).toBe('INSUFFICIENT_POINTS')
+  })
+
+  it('paga con puntos cuando alcanzan y los devuelve al cancelar', async () => {
+    const { a, screening, free } = await setup()
+    await signIn(a)
+    await a.club.join(signup)
+    // Con 5 % hacen falta al menos 20 boletos pagados para canjear uno igual: dos compras de 10.
+    for (const seats of [free.slice(0, 10), free.slice(10, 20), free.slice(20, 21)]) {
+      await settled(a, (await buy(a, screening, seats)).purchase.id)
+    }
+    const before = (await a.club.getMembership())!.pointsBalanceCents
+
+    const redeemed = await buy(a, screening, [free[21]!], 'club-points')
+    expect(before).toBeGreaterThanOrEqual(redeemed.quote.totalCents)
+    expect((await settled(a, redeemed.purchase.id)).paidWithPoints).toBe(true)
+    // Lo pagado con puntos no acumula.
+    expect((await a.club.getMembership())!.pointsBalanceCents).toBe(before - redeemed.quote.totalCents)
+
+    await a.checkout.cancelPurchase(redeemed.purchase.id, crypto.randomUUID())
+    expect((await a.club.getMembership())!.pointsBalanceCents).toBe(before)
+  })
+})

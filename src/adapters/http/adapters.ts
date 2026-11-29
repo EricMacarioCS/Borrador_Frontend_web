@@ -7,7 +7,7 @@ import { syncClock } from '@/shared/lib/clock'
 import { createHttpClient, type HttpClient, type RequestOptions } from '@/shared/lib/http'
 import { ApiError } from '@/shared/lib/errors'
 import type {
-  AccountPort, CatalogPort, CheckoutPort, ContentPort, FoodPort, SeatsPort
+  AccountPort, ClubPort, CatalogPort, CheckoutPort, ContentPort, FoodPort, SeatsPort
 } from '@/domain/ports'
 import type { QuoteRequest } from '@/domain/models'
 import * as S from './schemas'
@@ -19,6 +19,7 @@ export interface HttpAdapters {
   checkout: CheckoutPort
   food: FoodPort
   account: AccountPort
+  club: ClubPort
   content: ContentPort
 }
 
@@ -176,6 +177,19 @@ export function createHttpAdapters(options: { baseUrl: string; fetchImpl?: typeo
     }
   }
 
+  const club: ClubPort = {
+    async getProgram(signal) {
+      return M.parse(S.ClubProgramDto, await http.get('/club/program', { signal }), 'club-program')
+    },
+    async getMembership(signal) {
+      const { membership } = M.parse(S.ClubStatusDto, await http.get('/me/club', { signal }), 'club')
+      return membership && M.toClubMembership(membership)
+    },
+    async join(signup) {
+      return M.toClubMembership(M.parse(S.ClubMembershipDto, await http.post('/me/club', { body: signup }), 'club-membership'))
+    }
+  }
+
   const content: ContentPort = {
     async getHome(signal) {
       return M.toHome(M.parse(S.HomeDto, await http.get('/content/home', { signal }), 'home'))
@@ -191,5 +205,5 @@ export function createHttpAdapters(options: { baseUrl: string; fetchImpl?: typeo
     }
   }
 
-  return { catalog, seats, checkout, food, account, content }
+  return { catalog, seats, checkout, food, account, club, content }
 }

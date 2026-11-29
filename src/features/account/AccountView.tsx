@@ -3,7 +3,7 @@
  * Las compras de invitado de este navegador se ven sin iniciar sesión.
  */
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { LogOut, Mail } from 'lucide-react'
 import StateView from '@/shared/ui/StateView'
@@ -23,6 +23,8 @@ export default function AccountView() {
   const config = useConfig()
   const session = useAppStore(state => state.session)
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const [query] = useSearchParams()
   const purchases = useMyPurchases()
 
   const [email, setEmail] = useState('')
@@ -58,6 +60,7 @@ export default function AccountView() {
       // La caché de la sesión anterior no debe mostrarse con la nueva.
       queryClient.removeQueries({ queryKey: keys.purchases() })
       toast('Sesión iniciada.')
+      if (query.get('destino') === 'club') void navigate('/club')
     } catch (failure) {
       setError(errorMessage(toApiError(failure)))
     } finally {
@@ -82,6 +85,7 @@ export default function AccountView() {
               <p className="eyebrow">Mi cuenta</p>
               <h1>Hola</h1>
               <p className="muted">Sesión iniciada como <strong>{session.email}</strong>.</p>
+              <Link to="/club" className="btn btn-primary">Ir a mi Club</Link>
               <button type="button" className="btn btn-secondary" onClick={() => void signOut()}><LogOut size={18} /> Cerrar sesión</button>
             </>
           )

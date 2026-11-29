@@ -126,6 +126,8 @@ export const PurchaseDto = z.object({
   linkedTicketCode: z.string().nullable(),
   totals: z.object({ subtotal: MoneyDto, discount: MoneyDto, serviceFee: MoneyDto, total: MoneyDto }),
   promotionTitle: z.string().nullable(),
+  /** Pagada con puntos del Club; el reembolso regresa los puntos. */
+  paidWithPoints: z.boolean().default(false),
   cancellation: z.object({ allowed: z.boolean(), until: Instant.nullable(), reason: z.string().nullable() }),
   refund: z.object({ status: z.string(), amount: MoneyDto }),
   payment: z.union([z.object({ kind: z.literal('none') }), z.object({ kind: z.literal('redirect'), url: z.string() })])
@@ -136,6 +138,20 @@ export const SessionDto = z.object({
 })
 
 export const OtpRequestedDto = z.object({ resendAfterSeconds: z.number().int().min(0), devCode: z.string().nullable() })
+
+export const ClubProgramDto = z.object({
+  levels: z.array(z.object({
+    code: z.string(), name: z.string(), minVisits: z.number().int().min(0),
+    pointsPercent: z.number().min(0), benefits: z.array(z.string())
+  })).min(1)
+})
+export const ClubMembershipDto = z.object({
+  memberNumber: z.string(), firstName: z.string(), lastName: z.string(), joinedAt: Instant,
+  levelCode: z.string(), visits: z.number().int().min(0), periodEnd: BusinessDate,
+  pointsBalance: MoneyDto,
+  movements: z.array(z.object({ purchaseId: z.string(), at: Instant, description: z.string(), points: MoneyDto }))
+})
+export const ClubStatusDto = z.object({ membership: ClubMembershipDto.nullable() })
 
 export const HomeDto = z.object({
   featuredMovieIds: z.array(z.string()),
@@ -164,6 +180,8 @@ export type QuoteJson = z.input<typeof QuoteDto>
 export type PurchaseJson = z.input<typeof PurchaseDto>
 export type SessionJson = z.input<typeof SessionDto>
 export type OtpRequestedJson = z.input<typeof OtpRequestedDto>
+export type ClubProgramJson = z.input<typeof ClubProgramDto>
+export type ClubMembershipJson = z.input<typeof ClubMembershipDto>
 export type HomeJson = z.input<typeof HomeDto>
 export type PageJson = z.input<typeof PageDto>
 export type FaqJson = z.input<typeof FaqDto>

@@ -31,6 +31,7 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   OTP_EXPIRED: 'El código venció. Pide uno nuevo.',
   OTP_LOCKED: 'Demasiados intentos. Pide un código nuevo.',
   PAYMENT_DECLINED: 'El pago fue rechazado. No se realizó ningún cargo.',
+  INSUFFICIENT_POINTS: 'Tus puntos no alcanzan para esta compra. Elige otro método de pago.',
   IDEMPOTENCY_CONFLICT: 'Esta operación ya se envió con otros datos. Recarga la página.',
   VERSION_CONFLICT: 'La información cambió. Recarga para ver lo más reciente.'
 }

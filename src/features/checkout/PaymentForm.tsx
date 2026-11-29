@@ -8,6 +8,7 @@ import { FlaskConical, ShieldCheck } from 'lucide-react'
 import type { Customer } from '@/domain/models'
 import { useConfig } from '@/app/services'
 import { cx } from '@/shared/lib/cx'
+import { formatPoints } from '@/shared/lib/money'
 import styles from './PaymentForm.module.css'
 
 export interface PaymentFormHandle {
@@ -22,9 +23,18 @@ const TEST_OUTCOMES = [
 ]
 const METHODS = [{ value: 'card', label: 'Tarjeta de crédito o débito', hint: 'Continuarás en la página segura del proveedor de pagos.' }]
 
+export interface PointsInfo { balanceCents: number; totalCents: number }
+
 type Touched = Record<'firstName' | 'lastName' | 'email' | 'accepted', boolean>
 
-export default function PaymentForm({ initialEmail, ref }: { initialEmail: string | null; ref?: Ref<PaymentFormHandle> }) {
+interface Props {
+  initialEmail: string | null
+  /** Saldo del socio y total a pagar; sin membresía no se ofrece pagar con puntos. */
+  points?: PointsInfo | null
+  ref?: Ref<PaymentFormHandle>
+}
+
+export default function PaymentForm({ initialEmail, points = null, ref }: Props) {
   const config = useConfig()
   const uid = useId()
   const root = useRef<HTMLDivElement>(null)
@@ -34,6 +44,9 @@ export default function PaymentForm({ initialEmail, ref }: { initialEmail: strin
   const [email, setEmail] = useState(initialEmail ?? '')
   const [method, setMethod] = useState(isMock ? 'simulated-approve' : 'card')
   const [accepted, setAccepted] = useState(false)
+  const [wantsPoints, setWantsPoints] = useState(false)
+  const enoughPoints = points !== null && points.balanceCents >= points.totalCents
+  const usePointsNow = wantsPoints && enoughPoints
   const [touched, setTouched] = useState<Touched>({ firstName: false, lastName: false, email: false, accepted: false })
   const [focusError, setFocusError] = useState(0)
   const touch = (key: keyof Touched) => setTouched(current => current[key] ? current : { ...current, [key]: true })
@@ -59,7 +72,7 @@ export default function PaymentForm({ initialEmail, ref }: { initialEmail: strin
         setFocusError(count => count + 1)
         return null
       }
-      return { customer: { firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim() }, method }
+      return { customer: { firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim() }, method: usePointsNow ? 'club-points' : method }
     }
   }))
 
@@ -96,7 +109,23 @@ export default function PaymentForm({ initialEmail, ref }: { initialEmail: strin
           </div>
         </div>
       </fieldset>
-      {!isMock && (
+      {points && (
+        <fieldset className={styles.group}>
+          <legend>Puntos del Club</legend>
+          <label className={cx(styles.method, usePointsNow && styles.checked)}>
+            <input type="checkbox" checked={usePointsNow} disabled={!enoughPoints} onChange={event => setWantsPoints(event.target.checked)} />
+            <span>
+              <strong>Pagar con mis puntos</strong>
+              <small>
+                Tienes {formatPoints(points.balanceCents)} puntos. {enoughPoints
+                  ? `Se usarán ${formatPoints(points.totalCents)}.`
+                  : `Necesitas ${formatPoints(points.totalCents)} para cubrir el total.`}
+              </small>
+            </span>
+          </label>
+        </fieldset>
+      )}
+      {!isMock && !usePointsNow && (
         <fieldset className={styles.group}>
           <legend>Método de pago</legend>
           {METHODS.map(item => (
@@ -116,7 +145,7 @@ export default function PaymentForm({ initialEmail, ref }: { initialEmail: strin
         </label>
         <small id={`${uid}-terminos-error`} className="field-error">{touched.accepted ? errors.accepted : ''}</small>
       </div>
-      {isMock && (
+      {isMock && !usePointsNow && (
         <fieldset className={styles.testMode}>
           <legend><FlaskConical size={14} aria-hidden="true" /> Modo de prueba: elige el resultado del pago</legend>
           <p className={styles.testHelp}>Este bloque solo existe en la demostración. No se pide tarjeta ni se hacen cobros.</p>

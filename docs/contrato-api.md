@@ -45,6 +45,9 @@ Lo que el frontend espera del backend. La fuente de verdad ejecutable son los es
 | `GET /purchases/by-idempotency-key/{key}` | Recuperar compra si se perdió la respuesta | `404` si no existe. |
 | `GET /me/purchases` | Compras de la sesión o del correo verificado | |
 | `POST /purchases/{id}/cancellations` | Cancelar con reembolso | Cancela también alimentos ligados al folio. |
+| `GET /club/program` | Niveles del Club | `{ levels: [{ code, name, minVisits, pointsPercent, benefits }] }`, del nivel de entrada al más alto. |
+| `GET /me/club` | Membresía del correo verificado | `{ membership }`, `null` para invitados o quien no es socio. Incluye `memberNumber`, nombre, `levelCode`, `visits` y `periodEnd` del semestre, `pointsBalance` y `movements`. Los puntos van como dinero (1 punto = $1, en centavos); en un movimiento, negativo = canje. |
+| `POST /me/club` | Registrarse en el Club | `{ firstName, lastName, birthDate }`. Requiere sesión (`SESSION_REQUIRED`). Correo ya registrado → `409 VERSION_CONFLICT`. |
 | `GET /complexes/{id}/products` | Dulcería del complejo | Productos con reglas de personalización. |
 | `GET /promotions` | Promociones vigentes | Campo opcional `eligibility`: `{ weekdays, roomTypes, projections, startsBefore }` (`null` en un campo = sin restricción; `weekdays` usa 0 = domingo; `startsBefore` es `HH:MM` local del complejo). La web solo lo usa para ofrecer las promociones de cada función; `POST /quotes` sigue validando y calculando. Si no llega, se ofrecen todas las de compra en línea. |
 | `GET /content/home`, `/content/pages/{slug}`, `/content/faq` | Contenido | Podría venir de un CMS. |
@@ -58,6 +61,14 @@ Lo que el frontend espera del backend. La fuente de verdad ejecutable son los es
 5. **Pago rechazado conserva el apartado** para reintentar con otra cotización y otra clave de idempotencia.
 6. **Cancelación** hasta 60 minutos antes de la función (`cancellation.until`), con reembolso asíncrono (`refund-pending` → `refunded`). Las butacas canceladas vuelven a la venta; con el `UNIQUE asiento_id` actual de `detalle_venta_boleto` eso no es posible (ver [mapeo-bd.md](mapeo-bd.md)).
 7. **Privacidad.** Una compra ajena responde `404`, no `403`.
+
+### Reglas del Club
+
+- Los puntos se abonan solo con la compra confirmada y hecha con el correo del socio, desde su registro: 5 % en Fan y 10 % en Fanático y Súper Fanático.
+- Una visita es un día con función comprada. El nivel (0, 12 y 24 visitas) usa el semestre en curso o el anterior, lo que sea mayor. Hoy cuenta desde la compra, no desde la asistencia.
+- `paymentMethod: "club-points"` paga el total completo con puntos de la sesión. Sin sesión, `401`; sin membresía, `403`; saldo insuficiente, `422 INSUFFICIENT_POINTS`. El saldo se descuenta desde `payment-pending`. La compra responde `paidWithPoints: true`, no acumula y al cancelarla regresa los puntos.
+- Cancelar una compra revierte sus puntos y su visita. El saldo no baja de cero.
+- Los demás beneficios son texto informativo: no cambian precios.
 
 ## Estados
 
@@ -80,6 +91,7 @@ Lo que el frontend espera del backend. La fuente de verdad ejecutable son los es
 | `SEAT_LIMIT`, `TICKET_TYPE_NOT_ALLOWED`, `PROMOTION_NOT_APPLICABLE`, `OUT_OF_STOCK` | 422 | Mensaje específico. |
 | `TICKET_CODE_EXPIRED`, `TICKET_CODE_CANCELLED`, `TICKET_CODE_WRONG_COMPLEX` | 422 | Mensaje en el campo de folio. |
 | `OTP_INVALID`, `OTP_EXPIRED`, `OTP_LOCKED` | 422/429 | Mensaje en el formulario. |
+| `INSUFFICIENT_POINTS` | 422 | Pide otro método de pago. |
 | `PAYMENT_DECLINED` | 402 | Permite reintentar. |
 | `RATE_LIMITED` | 429 | Respeta `Retry-After`. |
 | `SERVICE_UNAVAILABLE` | 5xx | Reintenta lecturas; nunca una escritura sin clave de idempotencia. |

@@ -268,6 +268,7 @@ export interface Purchase {
   linkedTicketCode: string | null
   totals: { subtotalCents: Cents; discountCents: Cents; serviceFeeCents: Cents; totalCents: Cents }
   promotionTitle: string | null
+  paidWithPoints: boolean
   cancellation: { allowed: boolean; until: Date | null; reason: string | null }
   refund: { status: 'none' | 'requested' | 'processing' | 'completed' | 'failed'; amountCents: Cents }
   payment: { kind: 'none' } | { kind: 'redirect'; url: string }
@@ -278,6 +279,42 @@ export interface Session {
   email: string | null
   displayName: string | null
   csrfToken: string | null
+}
+
+export interface ClubLevel {
+  code: string
+  name: string
+  /** Visitas en el semestre a partir de las cuales se alcanza el nivel. */
+  minVisits: number
+  /** Parte de cada compra que se abona en puntos. */
+  pointsPercent: number
+  benefits: string[]
+}
+
+export interface ClubProgram {
+  /** Ordenados del nivel de entrada al más alto. */
+  levels: ClubLevel[]
+}
+
+export interface ClubMembership {
+  memberNumber: string
+  firstName: string
+  lastName: string
+  joinedAt: Date
+  levelCode: string
+  /** Visitas del semestre en curso. */
+  visits: number
+  periodEnd: string
+  /** Un punto equivale a un peso: el saldo se expresa en centavos para no redondear. */
+  pointsBalanceCents: Cents
+  /** Positivo: puntos ganados; negativo: puntos usados. El más reciente primero. */
+  movements: { purchaseId: Id; at: Date; description: string; pointsCents: Cents }[]
+}
+
+export interface ClubSignup {
+  firstName: string
+  lastName: string
+  birthDate: string
 }
 
 export interface HomeContent {

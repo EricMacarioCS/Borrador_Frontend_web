@@ -5,7 +5,7 @@
 import type {
   Bootstrap, Complex, FaqItem, HomeContent, Hold, Id, InfoPage, ItemSelection, Movie, MovieStage, Product, Promotion,
   Purchase, Quote, QuoteRequest, Screening, SeatEvent, SeatLayout, SeatSnapshot, Session, TicketCodeGrant, TicketPrice,
-  Customer
+  Customer, ClubMembership, ClubProgram, ClubSignup
 } from './models'
 
 export interface MovieQuery {
@@ -76,6 +76,14 @@ export interface AccountPort {
   signOut(): Promise<Session>
 }
 
+export interface ClubPort {
+  getProgram(signal?: AbortSignal): Promise<ClubProgram>
+  /** `null` si no hay sesión o el correo de la sesión no es socio. */
+  getMembership(signal?: AbortSignal): Promise<ClubMembership | null>
+  /** Requiere sesión iniciada: la membresía queda ligada a ese correo. */
+  join(signup: ClubSignup): Promise<ClubMembership>
+}
+
 export interface ContentPort {
   getHome(signal?: AbortSignal): Promise<HomeContent>
   listPromotions(signal?: AbortSignal): Promise<Promotion[]>
@@ -91,6 +99,7 @@ export interface Services {
   checkout: CheckoutPort
   food: FoodPort
   account: AccountPort
+  club: ClubPort
   content: ContentPort
 }
 

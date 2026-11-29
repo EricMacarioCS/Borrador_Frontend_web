@@ -13,6 +13,7 @@ import {
   POPULARITY, QUOTE_MINUTES, ROOM_TYPES, SERVICE_FEE_CENTS, TICKET_TYPES, TIME_ZONE, childAllowed, findComplex, formatsOf, layoutFor, movieDates,
   optionId, productId, seatIdsOf, stageOf, ticketPriceCents, today, type ComplexFixture, type MovieFixture, type ProductFixture
 } from './fixtures'
+import { CLUB_LEVELS, membershipOf } from './club'
 import { findScreening, hash, presoldSeats, scheduleDays, screeningsFor, type ScreeningFixture } from './schedule'
 import { load, publish, save, type MockState, type PurchaseRecord } from './store'
 
@@ -347,6 +348,13 @@ function createPurchase(state: MockState, request: MockRequest, now: number): Pu
     if (fixture?.stock !== undefined && (state.stockUsed[use.key] ?? 0) + use.quantity > fixture.stock) fail(409, 'OUT_OF_STOCK')
   }
 
+  const withPoints = body.paymentMethod === 'club-points'
+  const clubEmail = withPoints ? state.sessions[request.sid]?.email ?? fail(401, 'SESSION_REQUIRED') : undefined
+  if (clubEmail) {
+    const membership = membershipOf(state, clubEmail, now) ?? fail(403, 'FORBIDDEN', 'El correo de la sesión no es socio del Club.')
+    if (membership.pointsBalance.amount < quote.json.total.amount) fail(422, 'INSUFFICIENT_POINTS')
+  }
+
   const screening = quote.screeningId ? findScreening(quote.screeningId) ?? null : null
   const complex = findComplex(quote.request.complexId)!
   const labels = screening
@@ -376,13 +384,14 @@ function createPurchase(state: MockState, request: MockRequest, now: number): Pu
     promotionTitle: quote.json.promotion?.applied ? quote.json.promotion.title : null,
     cancellation: { allowed: false, until: null, reason: null },
     refund: { status: 'none', amount: money(0) },
+    paidWithPoints: withPoints,
     payment: { kind: 'none' }
   }
   const record: PurchaseRecord = {
     sid: request.sid, holdId: hold?.id ?? null, email: body.customer.email.trim().toLowerCase(), screeningId: quote.screeningId,
     seatIds: quote.request.tickets.map(ticket => ticket.seatId),
     confirmAt: now + 1200 + Math.floor(Math.random() * 800), refundAt: null, stock: quote.stock,
-    declined: body.paymentMethod === 'simulated-decline', json
+    declined: body.paymentMethod === 'simulated-decline', clubEmail, json
   }
   if (hold) {
     // El apartado se extiende una sola vez mientras se procesa el pago.
@@ -682,6 +691,33 @@ route('GET', '/me/purchases', (state, request, _params, now) => {
 route('POST', '/purchases/:id/cancellations', (state, request, [id], now) => {
   const { json, events } = cancelPurchase(state, request, id, now)
   return { ...ok(json), events, mutated: true }
+})
+
+route('GET', '/club/program', () => ok({ levels: CLUB_LEVELS }))
+
+route('GET', '/me/club', (state, request, _params, now) => {
+  const email = state.sessions[request.sid]?.email
+  return ok({ membership: email ? membershipOf(state, email, now) : null })
+})
+
+route('POST', '/me/club', (state, request, _params, now) => {
+  const email = state.sessions[request.sid]?.email ?? fail(401, 'SESSION_REQUIRED')
+  const body = request.body as { firstName?: string; lastName?: string; birthDate?: string }
+  const firstName = String(body.firstName ?? '').trim()
+  const lastName = String(body.lastName ?? '').trim()
+  const birthDate = String(body.birthDate ?? '')
+  const fields: Record<string, string[]> = {}
+  if (firstName.length < 2) fields.firstName = ['Escribe tu nombre.']
+  if (lastName.length < 2) fields.lastName = ['Escribe tu apellido.']
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || Number.isNaN(Date.parse(birthDate)) || birthDate < '1900-01-01' || birthDate >= today()) {
+    fields.birthDate = ['Escribe una fecha de nacimiento válida.']
+  }
+  if (Object.keys(fields).length) fail(422, 'VALIDATION_FAILED', undefined, { errors: fields })
+  const members = state.clubMembers ??= {}
+  if (members[email]) fail(409, 'VERSION_CONFLICT', 'Este correo ya es socio.')
+  const digits = [...crypto.getRandomValues(new Uint8Array(12))].map(byte => byte % 10).join('')
+  members[email] = { memberNumber: `6338${digits}`, firstName, lastName, birthDate, joinedAt: now }
+  return { ...ok(membershipOf(state, email, now), 201), mutated: true }
 })
 
 route('GET', '/complexes/:id/products', (state, _request, [id]) => {

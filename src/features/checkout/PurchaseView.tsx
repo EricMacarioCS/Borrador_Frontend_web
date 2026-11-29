@@ -38,7 +38,7 @@ export default function PurchaseView() {
     if (!data) return
     const ok = await confirmAction({
       title: 'Cancelar compra',
-      text: `Se reembolsarán ${formatMoney(data.totals.totalCents)} al método de pago original${data.ticketCode ? '. También se cancelan los pedidos de alimentos vinculados que no se hayan preparado' : ''}.`,
+      text: `${data.paidWithPoints ? 'Se devolverán tus puntos del Club' : `Se reembolsarán ${formatMoney(data.totals.totalCents)} al método de pago original`}${data.ticketCode ? '. También se cancelan los pedidos de alimentos vinculados que no se hayan preparado' : ''}.`,
       confirmLabel: 'Cancelar compra',
       cancelLabel: 'Conservar',
       danger: true
@@ -80,8 +80,8 @@ export default function PurchaseView() {
                   : data.status === 'payment-failed'
                     ? <p>No se realizó ningún cargo. Tus asientos siguen apartados mientras dure el tiempo.</p>
                     : data.refund.status !== 'none'
-                      ? <p>Reembolso: {formatMoney(data.refund.amountCents)} · {data.refund.status === 'completed' ? 'completado' : 'en proceso'}</p>
-                      : <p className="muted">Compra del {formatDateTime(data.createdAt)}</p>}
+                      ? <p>{data.paidWithPoints ? 'Tus puntos del Club se devolvieron' : <>Reembolso: {formatMoney(data.refund.amountCents)} · {data.refund.status === 'completed' ? 'completado' : 'en proceso'}</>}</p>
+                      : <p className="muted">Compra del {formatDateTime(data.createdAt)}{data.paidWithPoints ? ' · Pagada con puntos del Club' : ''}</p>}
               </div>
             </div>
 
