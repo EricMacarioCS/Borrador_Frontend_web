@@ -47,6 +47,10 @@ export default function MegaMenu() {
     setOpen(null)
   }
 
+  // El panel conserva la última sección mientras se desvanece al cerrar.
+  const [shown, setShown] = useState<Section | null>(null)
+  if (open && open !== shown) setShown(open)
+
   const later = (action: () => void, delay: number) => {
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(action, delay)
@@ -78,8 +82,12 @@ export default function MegaMenu() {
           </span>
         ))}
       </nav>
-      <div id={panelId} className={cx(styles.panel, open && styles.visible)} hidden={!open}>
-        {open && <div className={`container wide ${styles.inner}`}><Panel section={open} onClose={() => close()} /></div>}
+      {/* Fondo oscurecido bajo el encabezado: al pasar el cursor o hacer clic encima, el panel se cierra. */}
+      <div className={cx(styles.backdrop, open && styles.visible)} aria-hidden="true"
+        onMouseEnter={() => later(() => setOpen(null), CLOSE_DELAY)} onClick={() => close()} />
+      <div id={panelId} className={cx(styles.panel, open && styles.visible)} inert={!open} aria-hidden={!open}>
+        {/* La clave vuelve a montar el contenido al cambiar de sección, para repetir la entrada escalonada. */}
+        {shown && <div key={shown} className={`container wide ${styles.inner}`}><Panel section={shown} onClose={() => close()} /></div>}
       </div>
     </div>
   )

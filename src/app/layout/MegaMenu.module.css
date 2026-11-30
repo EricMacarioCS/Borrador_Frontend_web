@@ -27,10 +27,38 @@
   box-shadow: 0 24px 40px rgba(3, 10, 28, .45);
   border-top: 1px solid rgba(120, 170, 255, .18);
   opacity: 0;
-  transform: translateY(-6px);
-  transition: opacity .2s, transform .2s var(--ease);
+  visibility: hidden;
+  transform: translateY(-12px);
+  transform-origin: top center;
+  /* Al cerrar, se oculta hasta terminar de desvanecerse. */
+  transition: opacity .3s ease, transform .4s cubic-bezier(.22, 1, .36, 1), visibility 0s linear .3s;
 }
-.panel.visible { opacity: 1; transform: none; }
+.panel.visible { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+
+/* Oscurece la página bajo el encabezado mientras el panel está abierto. */
+.backdrop {
+  position: fixed;
+  inset: var(--header-height) 0 0;
+  z-index: 48;
+  background: rgba(3, 10, 28, .42);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .35s ease, visibility 0s linear .35s;
+}
+.backdrop.visible { opacity: 1; visibility: visible; transition-delay: 0s; }
+
+/* Entrada escalonada: pestañas, tarjetas y botón aparecen uno tras otro. */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.panel.visible .tabs, .panel.visible .footer { animation: rise .45s cubic-bezier(.22, 1, .36, 1) backwards; }
+.panel.visible .footer { animation-delay: .22s; }
+.panel.visible .cards > * { animation: rise .5s cubic-bezier(.22, 1, .36, 1) backwards; }
+.panel.visible .cards > :nth-child(1) { animation-delay: .04s; }
+.panel.visible .cards > :nth-child(2) { animation-delay: .08s; }
+.panel.visible .cards > :nth-child(3) { animation-delay: .12s; }
+.panel.visible .cards > :nth-child(4) { animation-delay: .16s; }
+.panel.visible .cards > :nth-child(5) { animation-delay: .2s; }
+.panel.visible .cards > :nth-child(n + 6) { animation-delay: .24s; }
 .inner { padding-block: 22px 18px; display: grid; gap: 16px; }
 .tabs { display: flex; gap: 18px; }
 .tabs button { padding: 4px 0 8px; border: 0; border-bottom: 3px solid transparent; background: none; color: #b9cdef; font: 700 15px var(--font-title); }
@@ -48,8 +76,10 @@
 .cta { min-height: 42px; padding: 0 18px; display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; background: var(--grad-action); color: var(--navy-900); font: 800 14px var(--font-title); text-decoration: none; }
 .cta:hover { box-shadow: 0 0 20px var(--glow); }
 @media (prefers-reduced-motion: reduce) {
-  .panel, .toggle svg, .movie, .tile, .promo { transition: none; }
+  .panel, .backdrop, .toggle svg, .movie, .tile, .promo { transition: none; }
+  .panel { transform: none; }
+  .panel.visible .tabs, .panel.visible .footer, .panel.visible .cards > * { animation: none; }
 }
 @media (max-width: 1020px) {
-  .nav, .panel { display: none; }
+  .nav, .panel, .backdrop { display: none; }
 }

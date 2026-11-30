@@ -149,3 +149,11 @@ Qué cambié: Al elegir Próximamente la página ya no cambia de forma: se
   películas no tienen funciones, las fechas se ven apagadas y los filtros
   explican por qué no aplican.
 Archivos: BillboardView
+────────────────────────────────────────
+#: 24. Animaciones del menú superior
+Qué cambié: El panel entra deslizándose y se desvanece al cerrar (conserva
+  su contenido mientras sale). Pestañas, tarjetas y botón aparecen uno tras
+  otro. Mientras está abierto, la página bajo el encabezado se oscurece; al
+  pasar el cursor o hacer clic en esa zona, el panel se cierra. Con "reducir
+  movimiento" no hay animaciones.
+Archivos: MegaMenu, MegaMenu.module.css
