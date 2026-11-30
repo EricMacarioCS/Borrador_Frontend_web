@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, CircleCheck, LoaderCircle, Popcorn } from 'lucide-react'
 import TicketCard from './TicketCard'
 import { forgetCheckout } from './useCheckout'
+import { clearActiveOrder } from './activeOrder'
+import { forgetTicket, rememberTicket } from '@/features/food/lastTicket'
 import StateView from '@/shared/ui/StateView'
 import { keys, usePurchase } from '@/app/queries'
 import { useServices } from '@/app/services'
@@ -31,7 +33,15 @@ export default function PurchaseView() {
 
   // Con el pago resuelto ya no hay nada que reintentar en esa función.
   useEffect(() => {
-    if (data?.screening && data.status !== 'payment-pending' && data.status !== 'payment-failed') forgetCheckout(data.screening.id)
+    if (data?.screening && data.status !== 'payment-pending' && data.status !== 'payment-failed') {
+      forgetCheckout(data.screening.id)
+      clearActiveOrder(data.screening.id)
+    }
+    // La dulcería abre en el cine de los últimos boletos; si se cancelan, se olvidan.
+    if (data?.screening && data.ticketCode) {
+      if (data.status === 'confirmed') rememberTicket({ ticketCode: data.ticketCode, complexId: data.complex.id, startsAt: new Date(data.screening.startsAt).toISOString() })
+      else if (data.status === 'refund-pending' || data.status === 'refunded') forgetTicket(data.ticketCode)
+    }
   }, [data])
 
   async function cancel() {

@@ -135,6 +135,27 @@ describe('cotización y compra', () => {
     expect(quote.discountCents).toBe(0)
   })
 
+  it('el código promocional de alimentos descuenta solo los productos y explica cuándo no aplica', async () => {
+    const { a, screening, free } = await setup()
+    const hold = await a.checkout.createHold(screening.id, [free[0]!], crypto.randomUUID())
+    const product = (await a.food.listProducts(screening.complexId)).find(item => item.available && !item.rules.length)!
+    const quote = (promoCode: string, withFood = true) => a.checkout.createQuote({
+      complexId: screening.complexId, holdId: hold.id, ticketCodeGrant: null,
+      tickets: [{ seatId: free[0]!, ticketTypeId: 'tt-general' }],
+      items: withFood ? [{ productId: product.id, quantity: 2, choices: [] }] : [], promotionId: null, pickup: withFood ? 'before' : null, promoCode
+    })
+    const plain = await quote('')
+    const coded = await quote(' dulceria15 ')
+    const food = plain.lines.filter(line => line.kind === 'product').reduce((sum, line) => sum + line.totalCents, 0)
+    expect(coded.promoCode).toMatchObject({ code: 'DULCERIA15', applied: true, discountCents: Math.round(food * 0.15) })
+    expect(coded.totalCents).toBe(plain.totalCents - Math.round(food * 0.15))
+
+    const unknown = (await quote('NOEXISTE')).promoCode
+    expect(unknown).toMatchObject({ applied: false, discountCents: 0 })
+    expect(unknown?.reason).toBeTruthy()
+    expect((await quote('DULCERIA15', false)).promoCode).toMatchObject({ applied: false, reason: 'El código aplica solo a alimentos.' })
+  })
+
   it('el filtro de promociones de la interfaz coincide con lo que acepta la cotización', async () => {
     const { a } = await setup()
     const online = (await a.content.listPromotions()).filter(item => item.appliesOnline)
@@ -227,6 +248,26 @@ describe('folio y cancelación', () => {
     vi.setSystemTime(new Date(screening.startsAt.getTime() - 30 * 60000))
     const error = await rejection(a.checkout.cancelPurchase(second.purchase.id, crypto.randomUUID()))
     expect(error.code).toBe('CANCELLATION_WINDOW_CLOSED')
+  })
+
+  it('un folio ya validado deja de servir si se cancelan sus boletos', async () => {
+    const { a, screening, free } = await setup()
+    const { purchase } = await buy(a, screening, [free[0]!])
+    advance(3000)
+    const code = (await a.checkout.getPurchase(purchase.id)).ticketCode!
+    const grant = await a.checkout.validateTicketCode(code, screening.complexId)
+    const product = (await a.food.listProducts(screening.complexId)).find(item => item.available && item.requiresTicketCode && !item.rules.length)!
+    const order = () => a.checkout.createQuote({
+      complexId: screening.complexId, holdId: null, ticketCodeGrant: grant.grant, tickets: [],
+      items: [{ productId: product.id, quantity: 1, choices: [] }], promotionId: null, pickup: 'before'
+    })
+    const quote = await order()
+
+    await a.checkout.cancelPurchase(purchase.id, crypto.randomUUID())
+    expect((await rejection(order())).code).toBe('TICKET_CODE_CANCELLED')
+    // Tampoco se paga una cotización hecha antes de cancelar.
+    const paid = await rejection(a.checkout.createPurchase({ quoteId: quote.id, customer, paymentMethod: 'simulated-approve' }, crypto.randomUUID()))
+    expect(paid.code).toBe('TICKET_CODE_CANCELLED')
   })
 
   it('las compras de otra sesión no existen para este cliente', async () => {

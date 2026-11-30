@@ -6,9 +6,11 @@ import ComplexBar from './ComplexBar'
 import SearchDialog from './SearchDialog'
 import SearchBox from './SearchBox'
 import CartDrawer from './CartDrawer'
+import MegaMenu from './MegaMenu'
 import BaseDialog from '@/shared/ui/BaseDialog'
 import { useCartStore } from '@/app/stores/cart'
 import { useAppStore } from '@/app/stores/app'
+import { useActiveOrder } from '@/features/checkout/activeOrder'
 import styles from './AppHeader.module.css'
 
 const NAV = [
@@ -20,7 +22,10 @@ const NAV = [
 ]
 
 export default function AppHeader() {
-  const count = useCartStore(state => state.count)
+  const foodCount = useCartStore(state => state.count)
+  const order = useActiveOrder()
+  // El contador suma boletos apartados, sus alimentos y el pedido de dulcería.
+  const count = foodCount + (order ? order.seats.length + order.items.reduce((sum, item) => sum + item.quantity, 0) : 0)
   const customer = useAppStore(state => state.session.kind === 'customer')
   const location = useLocation()
   const [searchOpen, setSearchOpen] = useState(false)
@@ -41,9 +46,7 @@ export default function AppHeader() {
         <div className={`container wide ${styles.shell}`}>
           <button type="button" className={`${styles.iconBtn} ${styles.menuBtn}`} aria-label="Abrir menú" onClick={() => setMenuOpen(true)}><Menu size={22} /></button>
           <Link to="/" className={styles.homeLink}><BrandMark /></Link>
-          <nav className={styles.nav} aria-label="Principal">
-            {NAV.map(item => <NavLink key={item.to} to={item.to} className={styles.navLink}>{item.label}</NavLink>)}
-          </nav>
+          <MegaMenu />
           <SearchBox className={styles.headerSearch} />
           <div className={styles.actions}>
             <button type="button" className={`${styles.iconBtn} ${styles.searchBtn}`} aria-label="Buscar películas o cines" onClick={() => setSearchOpen(true)}><Search size={20} /></button>

@@ -119,7 +119,11 @@ export const toQuote = (dto: Out<typeof QuoteDto>): Quote => ({
   })),
   subtotalCents: cents(dto.subtotal), discountCents: cents(dto.discount),
   serviceFeeCents: cents(dto.serviceFee), totalCents: cents(dto.total),
-  promotion: dto.promotion, expiresAt: parseInstant(dto.expiresAt)
+  promotion: dto.promotion,
+  promoCode: dto.promoCode
+    ? { code: dto.promoCode.code, title: dto.promoCode.title, applied: dto.promoCode.applied, reason: dto.promoCode.reason, discountCents: cents(dto.promoCode.discount) }
+    : null,
+  expiresAt: parseInstant(dto.expiresAt)
 })
 
 export function toPurchase(dto: Out<typeof PurchaseDto>): Purchase {

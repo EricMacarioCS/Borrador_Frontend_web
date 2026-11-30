@@ -9,7 +9,7 @@ import type {
 } from '@/adapters/http/schemas'
 import { dateInZone, formatTime } from '@/shared/lib/datetime'
 import {
-  CATEGORIES, COMPLEXES, FAQ, HIGHLIGHTS, HOLD_MINUTES, LANGUAGES, LIMITS, MOVIES, PAGES, PRODUCTS, PROJECTIONS, PROMOTIONS,
+  CATEGORIES, COMPLEXES, FAQ, FOOD_PROMO_CODES, HIGHLIGHTS, HOLD_MINUTES, LANGUAGES, LIMITS, MOVIES, PAGES, PRODUCTS, PROJECTIONS, PROMOTIONS,
   POPULARITY, QUOTE_MINUTES, ROOM_TYPES, SERVICE_FEE_CENTS, TICKET_TYPES, TIME_ZONE, childAllowed, findComplex, formatsOf, layoutFor, movieDates,
   optionId, productId, seatIdsOf, stageOf, ticketPriceCents, today, type ComplexFixture, type MovieFixture, type ProductFixture
 } from './fixtures'
@@ -289,6 +289,8 @@ export function createQuote(state: MockState, request: MockRequest, now: number)
       if (grant.complexId !== complex.id) fail(422, 'TICKET_CODE_WRONG_COMPLEX')
       linkedTicketCode = grant.ticketCode
       const ticket = Object.values(state.purchases).find(item => item.json.ticketCode === grant.ticketCode)
+      // La validación del folio se guarda en el carrito: los boletos pudieron cancelarse después.
+      if (ticket?.json.status !== 'confirmed') fail(422, 'TICKET_CODE_CANCELLED')
       screening = ticket?.screeningId ? findScreening(ticket.screeningId) ?? null : null
     }
   }
@@ -306,6 +308,20 @@ export function createQuote(state: MockState, request: MockRequest, now: number)
     if (rule.kind === 'percent') discount = Math.round(ticketPrices.reduce((a, b) => a + b, 0) * (rule.percent ?? 0) / 100)
     if (discount === 0) Object.assign(check, { applied: false, reason: 'Se necesitan al menos dos boletos.' })
   }
+  // Código promocional de alimentos: descuenta solo los productos y se suma a la promoción de boletos.
+  let promoCode: QuoteJson['promoCode'] = null
+  const typedCode = (body.promoCode ?? '').trim().toUpperCase()
+  if (typedCode) {
+    const found = FOOD_PROMO_CODES.find(item => item.code === typedCode)
+    const foodTotal = lines.filter(line => line.kind === 'product').reduce((sum, line) => sum + line.total.amount, 0)
+    const foodDiscount = found && foodTotal ? Math.round(foodTotal * found.percent / 100) : 0
+    promoCode = {
+      code: typedCode, title: found?.title ?? `Código ${typedCode}`, applied: foodDiscount > 0,
+      reason: !found ? 'El código no existe o ya no está vigente.' : !foodTotal ? 'El código aplica solo a alimentos.' : null,
+      discount: money(foodDiscount)
+    }
+    discount += foodDiscount
+  }
   const subtotal = lines.reduce((sum, line) => sum + line.total.amount, 0)
   const fee = body.tickets.length * SERVICE_FEE_CENTS
   const json: QuoteJson = {
@@ -313,6 +329,7 @@ export function createQuote(state: MockState, request: MockRequest, now: number)
     lines,
     subtotal: money(subtotal), discount: money(discount), serviceFee: money(fee), total: money(subtotal - discount + fee),
     promotion: check ? { id: check.promotion.id, title: check.promotion.title, applied: check.applied, reason: check.reason } : null,
+    promoCode,
     expiresAt: new Date(Math.min(holdExpires, now + QUOTE_MINUTES * 60000)).toISOString()
   }
   state.quotes[json.id] = {
@@ -343,6 +360,11 @@ function createPurchase(state: MockState, request: MockRequest, now: number): Pu
   if (quote.expiresAt <= now) fail(410, 'QUOTE_EXPIRED')
   const hold = quote.request.holdId ? state.holds[quote.request.holdId] : null
   if (quote.request.tickets.length && (!hold || hold.expiresAt <= now)) fail(410, 'HOLD_EXPIRED')
+  if (quote.linkedTicketCode) {
+    // Entre la cotización y el pago los boletos del folio pudieron cancelarse.
+    const ticket = Object.values(state.purchases).find(item => item.json.ticketCode === quote.linkedTicketCode)
+    if (ticket?.json.status !== 'confirmed') fail(422, 'TICKET_CODE_CANCELLED')
+  }
   for (const use of quote.stock) {
     const fixture = PRODUCTS.find(item => productId(quote.request.complexId, item.n) === use.key)
     if (fixture?.stock !== undefined && (state.stockUsed[use.key] ?? 0) + use.quantity > fixture.stock) fail(409, 'OUT_OF_STOCK')
@@ -381,7 +403,8 @@ function createPurchase(state: MockState, request: MockRequest, now: number): Pu
     pickup: quote.request.items.length ? quote.request.pickup : null,
     linkedTicketCode: quote.linkedTicketCode,
     totals: { subtotal: quote.json.subtotal, discount: quote.json.discount, serviceFee: quote.json.serviceFee, total: quote.json.total },
-    promotionTitle: quote.json.promotion?.applied ? quote.json.promotion.title : null,
+    promotionTitle: [quote.json.promotion?.applied ? quote.json.promotion.title : null, quote.json.promoCode?.applied ? quote.json.promoCode.title : null]
+      .filter(Boolean).join(' · ') || null,
     cancellation: { allowed: false, until: null, reason: null },
     refund: { status: 'none', amount: money(0) },
     paidWithPoints: withPoints,

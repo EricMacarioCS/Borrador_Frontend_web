@@ -109,6 +109,7 @@ export const QuoteDto = z.object({
   })),
   subtotal: MoneyDto, discount: MoneyDto, serviceFee: MoneyDto, total: MoneyDto,
   promotion: z.object({ id: z.string(), title: z.string(), applied: z.boolean(), reason: z.string().nullable() }).nullable(),
+  promoCode: z.object({ code: z.string(), title: z.string(), applied: z.boolean(), reason: z.string().nullable(), discount: MoneyDto }).nullable().optional(),
   expiresAt: Instant
 })
 
@@ -195,6 +196,7 @@ export interface QuoteRequestJson {
   items: { productId: string; quantity: number; choices: { ruleId: string; optionIds: string[] }[] }[]
   promotionId: string | null
   pickup: 'before' | 'during' | null
+  promoCode?: string | null
 }
 export interface PurchaseRequestJson {
   quoteId: string

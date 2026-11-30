@@ -318,6 +318,14 @@ export const PROMOTIONS: PromotionFixture[] = [
   }
 ]
 
+/**
+ * Códigos promocionales de alimentos (simulados). Se escriben en el paso de alimentos de la compra
+ * y descuentan solo los productos.
+ */
+export const FOOD_PROMO_CODES = [
+  { code: 'DULCERIA15', title: 'Código DULCERIA15', percent: 15 }
+]
+
 /* Dulcería */
 
 export interface ProductFixture {

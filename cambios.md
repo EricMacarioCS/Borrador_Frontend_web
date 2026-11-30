@@ -54,3 +54,98 @@ Qué cambié: Puse tu texto y los botones "Seguir comprando" y "Salir". No
   encontré otro "liberar" visible; queda en comentarios, documentación y el
   nombre de una prueba.
 Archivos: CheckoutView
+────────────────────────────────────────
+#: 10. Salir y Volver
+Qué cambié: Salir reemplaza la compra en el historial. Volver en la ficha
+  lleva al inicio si vienes de salir de una compra (o entraste directo); si
+  no, regresa a la página anterior. "Atrás" ya no reabre la compra.
+Archivos: CheckoutView, MovieView
+────────────────────────────────────────
+#: 11. Barra de fechas
+Qué cambié: Centra el día moviendo solo la tira. Antes scrollIntoView bajaba
+  toda la página al abrir una película.
+Archivos: DateStrip
+────────────────────────────────────────
+#: 12. Números de asiento
+Qué cambié: Cada asiento muestra su número; los de silla de ruedas conservan
+  el ícono. Números de columna arriba y abajo del mapa.
+Archivos: SeatMap, seatLabels (nuevo, con prueba)
+────────────────────────────────────────
+#: 13. Cine de la dulcería
+Qué cambié: Abre en el cine de los últimos boletos comprados mientras su
+  función no termine (clave nueva cp-last-ticket). Orden: cine de la URL,
+  cine del carrito con productos, últimos boletos, primer cine elegido.
+Archivos: lastTicket (nuevo), PurchaseView, FoodView
+────────────────────────────────────────
+#: 14. Folio cancelado
+Qué cambié: El simulador rechaza cotizar o pagar alimentos con el folio de
+  boletos cancelados (TICKET_CODE_CANCELLED), y el carrito olvida ese folio.
+Archivos: server.ts, FoodCheckoutView, contract.test.ts
+────────────────────────────────────────
+#: 15. Pantalla de carga
+Qué cambié: Cuando el sitio está listo, lo que falta de la animación se
+  reproduce en 0.45 s; si tarda más, el logo completo espera. Antes siempre
+  duraba unos 5.9 s.
+Archivos: CineLoader, Splash, main.tsx
+────────────────────────────────────────
+#: 16. Código promocional de alimentos
+Qué cambié: En el paso Alimentos se quitó "¿Cuándo los recoges?" (siempre
+  antes de la función) y se agregó el campo de código. Descuenta solo los
+  alimentos. Código de prueba del simulador: DULCERIA15 (15 %).
+Archivos: PromoCodeField (nuevo), CheckoutView, OrderSummary, useCheckout,
+  models, schemas, mappers, fixtures, server.ts, contract.test.ts
+────────────────────────────────────────
+#: 17. Cartelera y filtros
+Qué cambié: La vista de lista es de una película por fila en todos los
+  anchos. Botón "Filtros" junto a la barra de fechas en el inicio y en la
+  ficha de película (mismos parámetros de URL que la cartelera); en celular
+  queda solo el ícono.
+Archivos: BillboardView, FilterPanel y FilterButton (nuevos), filters.ts,
+  HomeView, MovieView
+────────────────────────────────────────
+#: 18. Carrito con boletos
+Qué cambié: Salir de la compra ya no libera los asientos: quedan en el
+  carrito mientras dura el apartado (resumen en la clave nueva
+  cp-active-order). El carrito muestra película, cine, horario, asientos con
+  su tipo y precio, alimentos, tiempo restante y total estimado. Desde ahí:
+  continuar la compra, editar asientos (abre el paso de asientos), quitar un
+  asiento o todos, y cambiar de cine u horario. El contador del encabezado
+  suma boletos y alimentos. Al pagar o vencer, la compra sale del carrito.
+Archivos: activeOrder (nuevo), CartDrawer, AppHeader, CheckoutView,
+  PurchaseView, useCheckout, CountdownTimer (variante clara)
+────────────────────────────────────────
+#: 19. Una sola compra de boletos
+Qué cambié: Si el carrito ya tiene boletos y se abre otra función, se
+  pregunta antes de liberarlos; "Conservar mis boletos" regresa a esa compra.
+  Los alimentos pasan a la nueva función si es del mismo cine. La Dulcería
+  agrega los alimentos a la compra de boletos del mismo cine (sin folio).
+Archivos: CheckoutView, FoodView
+────────────────────────────────────────
+#: 20. Editar productos
+Qué cambié: "Editar" en cada producto con opciones (carrito, Dulcería y paso
+  Alimentos) reabre el personalizador con lo elegido; al guardar, si queda
+  igual a otra línea, se juntan. También se corrigió que cerrar un diálogo
+  dentro de otro (editar desde el carrito) cerrara los dos.
+Archivos: EditableOrderLines (nuevo), ProductCustomizer, OrderLines,
+  cart.ts (replaceLine, con prueba), BaseDialog
+────────────────────────────────────────
+#: 21. Horarios en la sala
+Qué cambié: Arriba del mapa, pestañas con los horarios de la misma
+  película, cine y día. Cambiar pide confirmar si ya hay asientos, los
+  libera y conserva los alimentos y el código promocional.
+Archivos: ShowtimeTabs (nuevo), CheckoutView, useCheckout
+────────────────────────────────────────
+#: 22. Menús del encabezado
+Qué cambié: Cartelera, Dulcería, Promociones y Club abren un panel de
+  destacados al pasar el cursor (con pausa), con el botón de flecha o con
+  teclado; Esc cierra y regresa el foco. Cartelera tiene pestañas Destacadas
+  y Próximamente. Los nombres siguen siendo enlaces a su sección. En celular
+  se usa el menú lateral de siempre.
+Archivos: MegaMenu (nuevo), AppHeader
+────────────────────────────────────────
+#: 23. Próximamente en la cartelera
+Qué cambié: Al elegir Próximamente la página ya no cambia de forma: se
+  conservan la columna de filtros, la barra de fechas y la vista. Como esas
+  películas no tienen funciones, las fechas se ven apagadas y los filtros
+  explican por qué no aplican.
+Archivos: BillboardView

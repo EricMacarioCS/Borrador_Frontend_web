@@ -11,22 +11,25 @@ import styles from './ProductCustomizer.module.css'
 
 interface Props {
   product: Product | null
+  /** Para editar una línea del carrito: sus opciones y cantidad actuales. */
+  initial?: { choices: Choices; quantity: number } | null
   onClose: () => void
   onAdd: (line: Omit<CartLine, 'key'>) => void
 }
 
-export default function ProductCustomizer({ product, onClose, onAdd }: Props) {
-  const [choices, setChoices] = useState<Choices>(() => product ? defaultChoices(product) : {})
-  const [quantity, setQuantity] = useState(1)
+export default function ProductCustomizer({ product, initial = null, onClose, onAdd }: Props) {
+  const [choices, setChoices] = useState<Choices>(() => initial?.choices ?? (product ? defaultChoices(product) : {}))
+  const [quantity, setQuantity] = useState(initial?.quantity ?? 1)
   const [touched, setTouched] = useState(false)
+  const editing = initial !== null
 
-  // Al abrir otro producto se reinicia la personalización.
+  // Al abrir otro producto (o la misma línea para editarla) se reinicia la personalización.
   const [shown, setShown] = useState(product)
   if (shown !== product) {
     setShown(product)
     if (product) {
-      setChoices(defaultChoices(product))
-      setQuantity(1)
+      setChoices(initial?.choices ?? defaultChoices(product))
+      setQuantity(initial?.quantity ?? 1)
       setTouched(false)
     }
   }
@@ -36,7 +39,9 @@ export default function ProductCustomizer({ product, onClose, onAdd }: Props) {
   const isCombo = product?.category.code === 'combos' || product?.structure === 'combo'
   const noun = isCombo ? 'combo' : 'producto'
   const quantityLabel = `Cantidad de ${noun}s`
-  const addLabel = `Agregar ${quantity} ${noun}${quantity === 1 ? '' : 's'} · ${formatMoney(unit * quantity)}`
+  const addLabel = editing
+    ? `Guardar cambios · ${formatMoney(unit * quantity)}`
+    : `Agregar ${quantity} ${noun}${quantity === 1 ? '' : 's'} · ${formatMoney(unit * quantity)}`
 
   const picked = (ruleId: string) => choices[ruleId] ?? []
   /** Con varias opciones permitidas, al llegar al máximo las demás se bloquean. */
@@ -63,8 +68,8 @@ export default function ProductCustomizer({ product, onClose, onAdd }: Props) {
   }
 
   return (
-    <BaseDialog open={!!product} label={product ? `Personalizar ${product.name}` : 'Personalizar'} onClose={onClose}
-      header={<h2>{product?.name}</h2>}
+    <BaseDialog open={!!product} label={product ? `${editing ? 'Editar' : 'Personalizar'} ${product.name}` : 'Personalizar'} onClose={onClose}
+      header={<h2>{editing ? `Editar ${product?.name ?? ''}` : product?.name}</h2>}
       footer={
         <div className={styles.footer}>
           <p className={styles.same}>
